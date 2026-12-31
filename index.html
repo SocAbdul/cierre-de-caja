@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CIERRE — el recuento del cajón</title>
+    <meta
+      name="description"
+      content="Cuenta el efectivo de una tienda, compáralo con lo que debería haber y copia el cierre. Sin cuenta, en el navegador."
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://socabdul.github.io/cierre-de-caja/" />
+    <meta property="og:title" content="CIERRE — el recuento del cajón" />
+    <meta
+      property="og:description"
+      content="Fondo, cobros, retiradas y el efectivo contado. La diferencia, en euros, antes de irte."
+    />
+    <meta property="og:url" content="https://socabdul.github.io/cierre-de-caja/" />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;560;650&family=Newsreader:opsz,wght@6..72,560;6..72,650&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f3f1ea;
+        --ink: #1a2421;
+        --muted: #5e675f;
+        --card: #fbfaf6;
+        --line: #ddd6c8;
+        --brass: #8a5a2a;
+        --ok: #1f6b45;
+        --short: #9a3412;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-font-smoothing: antialiased; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Figtree, sans-serif;
+        font-size: 17px;
+        line-height: 1.45;
+      }
+      h1, h2 { font-family: Newsreader, serif; font-weight: 560; text-wrap: balance; }
+      a { color: inherit; }
+      header, main { width: min(1080px, calc(100% - 32px)); margin-inline: auto; }
+      header { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 22px 0; }
+      .mark { font-family: Newsreader, serif; font-size: 22px; letter-spacing: 0.08em; }
+      header a { font-size: 14px; text-underline-offset: 4px; }
+      .grid { display: grid; gap: 28px; }
+      @media (min-width: 900px) {
+        .grid { grid-template-columns: 1.15fr 0.85fr; align-items: start; }
+      }
+      .lede { font-size: 18px; max-width: 38rem; }
+      .quiet { color: var(--muted); font-size: 14px; }
+      button, input {
+        font: inherit;
+        color: inherit;
+      }
+      button { min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); padding: 0 16px; cursor: pointer; }
+      button.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+      .denom { display: grid; grid-template-columns: 72px 1fr 96px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .denom b { font-variant-numeric: tabular-nums; }
+      input[type="number"] {
+        width: 100%;
+        min-height: 44px;
+        border: 1px solid var(--line);
+        background: white;
+        border-radius: 10px;
+        padding: 0 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .sub { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+      label { display: block; font-size: 14px; color: var(--muted); margin-top: 12px; }
+      .diff { font-family: Newsreader, serif; font-size: 56px; line-height: 1; margin: 8px 0; font-variant-numeric: tabular-nums; }
+      .ok { color: var(--ok); }
+      .short { color: var(--short); }
+      .note { white-space: pre-wrap; font-size: 15px; }
+      footer { width: min(1080px, calc(100% - 32px)); margin: 28px auto 40px; color: var(--muted); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="mark">CIERRE</div>
+      <a href="https://github.com/SocAbdul/cierre-de-caja">Código en GitHub</a>
+    </header>
+    <main>
+      <p class="quiet">Para una tienda, al bajar la persiana</p>
+      <h1>El recuento del cajón.</h1>
+      <p class="lede">Fondo, lo cobrado en efectivo y lo que se sacó. Al lado, los billetes y las monedas que hay de verdad. La diferencia sale sola.</p>
+      <div class="row">
+        <button class="solid" type="button" id="example">Una tarde de tienda</button>
+        <button type="button" id="clear">Vaciar</button>
+      </div>
+      <div class="grid">
+        <section>
+          <h2>Billetes y monedas</h2>
+          <div id="bills"></div>
+          <h2>Monedas</h2>
+          <div id="coins"></div>
+        </section>
+        <aside class="card">
+          <label>Fondo al abrir, € <input id="open" type="number" min="0" step="0.01" inputmode="decimal" value="0" /></label>
+          <label>Cobrado en efectivo, € <input id="cash" type="number" min="0" step="0.01" inputmode="decimal" value="0" /></label>
+          <label>Retiradas, € <input id="out" type="number" min="0" step="0.01" inputmode="decimal" value="0" /></label>
+          <p class="quiet" id="expected">Esperado en el cajón: 0,00 €</p>
+          <p class="quiet" id="counted">Contado: 0,00 €</p>
+          <p class="diff" id="diff">0,00 €</p>
+          <p id="word">Cuadra.</p>
+          <h2>Nota para copiar</h2>
+          <p class="note" id="note"></p>
+          <button class="solid" type="button" id="copy">Copiar el cierre</button>
+        </aside>
+      </div>
+    </main>
+    <footer>
+      Es un recuento del cajón, no el cierre contable ni un consejo fiscal. Los números no salen de este navegador.
+    </footer>
+    <script>
+      const BILLS = [500, 200, 100, 50, 20, 10, 5];
+      const COINS = [2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
+      const money = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+      const counts = new Map();
+
+      function euro(n) {
+        return money.format(Math.round(n * 100) / 100);
+      }
+
+      function field(value, parent) {
+        const row = document.createElement("div");
+        row.className = "denom";
+        const name = document.createElement("b");
+        name.textContent = euro(value);
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.step = "1";
+        input.inputMode = "numeric";
+        input.setAttribute("aria-label", "Cuántos de " + euro(value));
+        input.value = "0";
+        const sub = document.createElement("div");
+        sub.className = "sub";
+        input.addEventListener("input", () => {
+          const n = Math.max(0, Math.floor(Number(input.value) || 0));
+          counts.set(value, n);
+          render();
+        });
+        row.append(name, input, sub);
+        parent.append(row);
+        counts.set(value, 0);
+        return { input, sub, value };
+      }
+
+      const rows = [
+        ...BILLS.map((v) => field(v, document.querySelector("#bills"))),
+        ...COINS.map((v) => field(v, document.querySelector("#coins"))),
+      ];
+
+      const open = document.querySelector("#open");
+      const cash = document.querySelector("#cash");
+      const out = document.querySelector("#out");
+      [open, cash, out].forEach((el) => el.addEventListener("input", render));
+
+      function num(el) {
+        return Math.max(0, Number(el.value) || 0);
+      }
+
+      function render() {
+        let counted = 0;
+        for (const row of rows) {
+          const n = counts.get(row.value) || 0;
+          const part = n * row.value;
+          counted += part;
+          row.sub.textContent = n ? euro(part) : "";
+        }
+        counted = Math.round(counted * 100) / 100;
+        const expected = num(open) + num(cash) - num(out);
+        const gap = Math.round((counted - expected) * 100) / 100;
+        document.querySelector("#expected").textContent = "Esperado en el cajón: " + euro(expected);
+        document.querySelector("#counted").textContent = "Contado: " + euro(counted);
+        const diff = document.querySelector("#diff");
+        diff.textContent = (gap > 0 ? "+" : "") + euro(gap);
+        diff.className = "diff " + (gap < -0.001 ? "short" : gap > 0.001 ? "ok" : "");
+        document.querySelector("#word").textContent =
+          Math.abs(gap) < 0.009 ? "Cuadra." : gap < 0 ? "Falta en el cajón." : "Sobra en el cajón.";
+        const lines = ["Cierre de caja", "Fondo: " + euro(num(open)), "Efectivo cobrado: " + euro(num(cash)), "Retiradas: " + euro(num(out)), "Esperado: " + euro(expected), "Contado: " + euro(counted), "Diferencia: " + (gap > 0 ? "+" : "") + euro(gap)];
+        for (const row of rows) {
+          const n = counts.get(row.value) || 0;
+          if (n) lines.push(n + " × " + euro(row.value));
+        }
+        document.querySelector("#note").textContent = lines.join("\n");
+      }
+
+      function setCount(value, n) {
+        counts.set(value, n);
+        const row = rows.find((item) => item.value === value);
+        row.input.value = String(n);
+      }
+
+      document.querySelector("#example").addEventListener("click", () => {
+        for (const row of rows) setCount(row.value, 0);
+        open.value = "150";
+        cash.value = "180";
+        out.value = "70";
+        const sample = { 50: 1, 20: 6, 10: 4, 5: 3, 2: 8, 1: 11, 0.5: 6, 0.2: 10, 0.1: 8, 0.05: 4 };
+        for (const [value, n] of Object.entries(sample)) setCount(Number(value), n);
+        render();
+      });
+
+      document.querySelector("#clear").addEventListener("click", () => {
+        open.value = "0";
+        cash.value = "0";
+        out.value = "0";
+        for (const row of rows) setCount(row.value, 0);
+        render();
+      });
+
+      document.querySelector("#copy").addEventListener("click", async () => {
+        const button = document.querySelector("#copy");
+        try {
+          await navigator.clipboard.writeText(document.querySelector("#note").textContent);
+          button.textContent = "Copiado";
+        } catch {
+          button.textContent = "Selecciona la nota";
+        }
+        setTimeout(() => { button.textContent = "Copiar el cierre"; }, 1600);
+      });
+
+      render();
+    </script>
+  </body>
+</html>
